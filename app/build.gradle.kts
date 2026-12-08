@@ -26,7 +26,8 @@ android {
             val ksProps = Properties()
             val ksFile = file("keystore.properties")
             if (ksFile.exists()) ksFile.inputStream().use { ksProps.load(it) }
-            storeFile = rootProject.file(ksProps.getProperty("storeFile") ?: "lumen.jks")
+            val sf = ksProps.getProperty("storeFile")
+            storeFile = if (sf != null) rootProject.file(sf) else file("lumen.jks")
             storePassword = ksProps.getProperty("storePassword") ?: System.getenv("LUMEN_STORE_PASSWORD")
             keyAlias = ksProps.getProperty("keyAlias") ?: "lumen"
             keyPassword = ksProps.getProperty("keyPassword") ?: System.getenv("LUMEN_KEY_PASSWORD")
