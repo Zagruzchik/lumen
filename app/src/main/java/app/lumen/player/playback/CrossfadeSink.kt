@@ -40,7 +40,7 @@ class CrossfadeSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     private var channels = 0
     private var encoding = C.ENCODING_INVALID
 
-    private var fadeOutActive = false
+    @Volatile private var fadeOutActive = false
     private var fadeInStream = -1
 
     private var lastIn: ByteBuffer? = null
@@ -146,6 +146,9 @@ class CrossfadeSink(sink: AudioSink) : ForwardingAudioSink(sink) {
                 g = 1f - curve((t - cut).toFloat() / fade)
             } else if (inHere && t < fade) {
                 g = curve(t.toFloat() / fade)
+            } else if (inHere) {
+                // Нарастание закончилось — дальше обработчики не нужны (иначе весь трек идёт через копию буфера).
+                fadeInStream = -1
             }
             write(out, read(src, p) * g)
             p += bps
@@ -157,7 +160,9 @@ class CrossfadeSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     private fun read(b: ByteBuffer, p: Int): Float = when (encoding) {
         C.ENCODING_PCM_16BIT -> b.getShort(p) / 32768f
         C.ENCODING_PCM_24BIT -> {
-            val v = (b.get(p).toInt() and 0xFF) or ((b.get(p + 1).toInt() and 0xFF) shl 8) or (b.get(p + 2).toInt() shl 16)
+            var v = (b.get(p).toInt() and 0xFF) or ((b.get(p + 1).toInt() and 0xFF) shl 8) or (b.get(p + 2).toInt() shl 16)
+            // Знаковое расширение: отрицательные семплы лежат в 0x800000..0xFFFFFF.
+            if (v >= 0x800000) v -= 0x1000000
             v / 8388608f
         }
         C.ENCODING_PCM_32BIT -> b.getInt(p) / 2147483648f

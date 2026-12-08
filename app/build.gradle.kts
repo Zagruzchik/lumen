@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,16 +15,21 @@ android {
         applicationId = "app.lumen.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 65
-        versionName = "0.27.11"
+        versionCode = 66
+        versionName = "0.27.12"
     }
 
     signingConfigs {
         create("lumen") {
-            storeFile = file("lumen.jks")
-            storePassword = "lumen-player"
-            keyAlias = "lumen"
-            keyPassword = "lumen-player"
+            // Ключ и пароли живут ВНЕ проекта: app/keystore.properties (в .gitignore).
+            // В CI файл генерирует workflow из GitHub secrets (см. .github/workflows/build.yml).
+            val ksProps = Properties()
+            val ksFile = file("keystore.properties")
+            if (ksFile.exists()) ksFile.inputStream().use { ksProps.load(it) }
+            storeFile = rootProject.file(ksProps.getProperty("storeFile") ?: "lumen.jks")
+            storePassword = ksProps.getProperty("storePassword") ?: System.getenv("LUMEN_STORE_PASSWORD")
+            keyAlias = ksProps.getProperty("keyAlias") ?: "lumen"
+            keyPassword = ksProps.getProperty("keyPassword") ?: System.getenv("LUMEN_KEY_PASSWORD")
         }
     }
 

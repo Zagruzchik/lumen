@@ -15,6 +15,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Ключ подписи больше не лежит в репозитории: CI собирает app/lumen.jks
+      # из секретов и записывает app/keystore.properties для signingConfig.
+      # Секреты (Settings → Secrets and variables → Actions):
+      #   LUMEN_KEYSTORE_BASE64  — base64 содержимого lumen.jks
+      #   LUMEN_STORE_PASSWORD, LUMEN_KEY_ALIAS, LUMEN_KEY_PASSWORD
+      - name: Restore signing key
+        env:
+          KS_B64: ${{ secrets.LUMEN_KEYSTORE_BASE64 }}
+          KS_STORE_PASSWORD: ${{ secrets.LUMEN_STORE_PASSWORD }}
+          KS_KEY_ALIAS: ${{ secrets.LUMEN_KEY_ALIAS }}
+          KS_KEY_PASSWORD: ${{ secrets.LUMEN_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > app/lumen.jks
+            {
+              echo "storeFile=$GITHUB_WORKSPACE/app/lumen.jks"
+              echo "storePassword=$KS_STORE_PASSWORD"
+              echo "keyAlias=$KS_KEY_ALIAS"
+              echo "keyPassword=$KS_KEY_PASSWORD"
+            } > app/keystore.properties
+            echo "keystore restored from secret"
+          elif [ ! -f app/lumen.jks ]; then
+            echo "::warning::secret LUMEN_KEYSTORE_BASE64 не задан, а файла app/lumen.jks в репозитории нет — сборка упадёт на подписи"
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
