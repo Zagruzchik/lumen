@@ -15,8 +15,8 @@ android {
         applicationId = "app.lumen.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
-        versionName = "0.27.12"
+        versionCode = 67
+        versionName = "0.27.13"
     }
 
     signingConfigs {

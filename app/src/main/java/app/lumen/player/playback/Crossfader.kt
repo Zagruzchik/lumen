@@ -77,21 +77,24 @@ class Crossfader(
             return
         }
         val item = main.currentMediaItem ?: return
-        val full = main.duration
+        val full = main.duration // микросекунды
         if (full == C.TIME_UNSET || full <= 0) return
-        val cut = endOf(item.mediaId)
-        val dur = if (cut in 1 until full) cut else full
-        if (dur < ms * 2L + 5_000) return
-        val left = dur - main.currentPosition
+        val cutMs = endOf(item.mediaId) // миллисекунды или -1
+        // Длительность в микросекундах: обрезка (ms) приводим к мкс, иначе_units смешаются.
+        val dur = if (cutMs >= 1 && cutMs * 1000 in 1 until full) cutMs * 1000 else full
+        val fadeUs = ms * 1000L // ms (мкс) → мкс
+        if (dur < fadeUs * 2 + 5_000_000) return
+        val left = dur - main.currentPosition // мкс
         // Включаем заранее (вывод звука опережает то, что слышно, меньше чем на секунду).
-        if (armedFor != item.mediaId && left in (ms + 1_500L)..(ms + 20_000L)) {
+        if (armedFor != item.mediaId && left in (fadeUs + 1_500_000)..(fadeUs + 20_000_000)) {
             armedFor = item.mediaId
-            // Песня затихает за последние ms, следующая нарастает за такое же время.
+            // Песня затихает за последние fadeUs, следующая нарастает за такое же время.
             sink.arm(
                 stream = sink.streamIndex,
-                cutUs = (dur - ms) * 1000L,
-                fadeUs = ms * 1000L,
+                cutUs = dur - fadeUs,
+                fadeUs = fadeUs,
             )
+            android.util.Log.i("Lumen", "crossfade armed: cutUs=${dur - fadeUs} fadeUs=$fadeUs left=$left item=${item.mediaId}")
         }
     }
 }
